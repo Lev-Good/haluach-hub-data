@@ -100,15 +100,15 @@ async function fetchMinzberg() {
           full = full.replace(/\nמאמרים\s*$/, '').trim();
           if (full.length > 40) items[i].fullText = full.slice(0, 1800);
         }
-        // Extract image from article (skip tiny icons/avatars) or og:image
+        // Extract image from article (skip tiny icons/avatars and generic hero-share)
         const imgMatches = [...scope.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((m) => decodeXml(m[1]));
-        const goodImg = imgMatches.find((u) => /^https?:\/\//i.test(u) && !/avatar|icon|logo|emoji/i.test(u));
+        const goodImg = imgMatches.find((u) => /^https?:\/\//i.test(u) && !/avatar|icon|logo|emoji|hero-share/i.test(u));
         const ogImg = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1];
-        const chosenImg = goodImg || (ogImg && /^https?:\/\//i.test(ogImg) ? decodeXml(ogImg) : '');
+        const chosenImg = goodImg || (ogImg && /^https?:\/\//i.test(ogImg) && !/hero-share/i.test(ogImg) ? decodeXml(ogImg) : '');
         if (chosenImg) items[i].image = chosenImg;
 
-        // Extract direct MP4/WebM video if present
-        const vidMatch = scope.match(/<(?:video|source)[^>]+src=["'](https?:\/\/[^"']+\.(?:mp4|webm)[^"']*)["']/i);
+        // Extract direct video (even without .mp4 extension, e.g. edgepoint-dev /original)
+        const vidMatch = scope.match(/<(?:video|source)[^>]+src=["'](https?:\/\/[^"']+)["']/i);
         if (vidMatch) items[i].videoUrl = decodeXml(vidMatch[1]);
 
         // Extract YouTube ID if present in article text or iframe
@@ -145,7 +145,7 @@ async function fetchHarediNews() {
 }
 
 async function fetchMarkets() {
-  const out = { usdIls: null, eurIls: null, gbpIls: null, btcUsd: null, btcIls: null };
+  const out = { usdIls: null, eurIls: null, gbpIls: null, btcUsd: null, btcIls: null, stocks: [] };
   try {
     const fx = JSON.parse(await fetchText('https://open.er-api.com/v6/latest/USD', 9000));
     const ils = Number(fx?.rates?.ILS);
@@ -168,6 +168,30 @@ async function fetchMarkets() {
     }
   } catch (err) {
     console.warn('[BTC] failed:', err.message);
+  }
+  const stockDefs = [
+    { sym: '^GSPC', name: 'S&P 500', prefix: '' },
+    { sym: '^NDX', name: 'נאסד"ק 100', prefix: '' },
+    { sym: 'NVDA', name: 'אנבידיה (NVDA)', prefix: '$' },
+    { sym: 'AAPL', name: 'אפל (AAPL)', prefix: '$' },
+    { sym: 'MSFT', name: 'מיקרוסופט (MSFT)', prefix: '$' },
+    { sym: 'TSLA', name: 'טסלה (TSLA)', prefix: '$' },
+    { sym: 'GOOGL', name: 'גוגל (GOOGL)', prefix: '$' },
+    { sym: 'AMZN', name: 'אמזון (AMZN)', prefix: '$' }
+  ];
+  for (const st of stockDefs) {
+    try {
+      const raw = await fetchText(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(st.sym)}?interval=1d&range=2d`, 8000);
+      const meta = JSON.parse(raw)?.chart?.result?.[0]?.meta;
+      const price = Number(meta?.regularMarketPrice);
+      const prev = Number(meta?.chartPreviousClose);
+      if (Number.isFinite(price) && price > 0) {
+        const pct = Number.isFinite(prev) && prev > 0 ? Number((((price - prev) / prev) * 100).toFixed(2)) : null;
+        out.stocks.push({ sym: st.sym, name: st.name, prefix: st.prefix, price: Number(price.toFixed(2)), pct });
+      }
+    } catch {
+      // skip individual stock on timeout
+    }
   }
   return out;
 }
