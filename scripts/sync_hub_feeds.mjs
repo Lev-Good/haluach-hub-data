@@ -89,19 +89,31 @@ async function fetchMinzberg() {
   try {
     const xml = await fetchText('https://www.y-minzberg.co.il/feed.xml', 12000);
     const items = parseRssItems(xml, 'יוסף מינצברג', 15);
-    // Fetch full article text for the 8 most recent updates so readers can read in-place
-    for (let i = 0; i < Math.min(8, items.length); i++) {
+    // Fetch full article text + images/videos/YouTube for the 10 most recent updates
+    for (let i = 0; i < Math.min(10, items.length); i++) {
       try {
         const html = await fetchText(items[i].link, 8000);
         const artMatch = html.match(/<article[\s\S]*?<\/article>/i);
+        const scope = artMatch ? artMatch[0] : html;
         if (artMatch) {
           let full = stripTags(artMatch[0]);
-          // Trim trailing navigation lines like "מאמרים"
           full = full.replace(/\nמאמרים\s*$/, '').trim();
-          if (full.length > 40) {
-            items[i].fullText = full.slice(0, 1800);
-          }
+          if (full.length > 40) items[i].fullText = full.slice(0, 1800);
         }
+        // Extract image from article (skip tiny icons/avatars) or og:image
+        const imgMatches = [...scope.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((m) => decodeXml(m[1]));
+        const goodImg = imgMatches.find((u) => /^https?:\/\//i.test(u) && !/avatar|icon|logo|emoji/i.test(u));
+        const ogImg = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1];
+        const chosenImg = goodImg || (ogImg && /^https?:\/\//i.test(ogImg) ? decodeXml(ogImg) : '');
+        if (chosenImg) items[i].image = chosenImg;
+
+        // Extract direct MP4/WebM video if present
+        const vidMatch = scope.match(/<(?:video|source)[^>]+src=["'](https?:\/\/[^"']+\.(?:mp4|webm)[^"']*)["']/i);
+        if (vidMatch) items[i].videoUrl = decodeXml(vidMatch[1]);
+
+        // Extract YouTube ID if present in article text or iframe
+        const ytMatch = scope.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/i);
+        if (ytMatch) items[i].youtubeId = ytMatch[1];
       } catch {
         // fallback to RSS summary
       }
