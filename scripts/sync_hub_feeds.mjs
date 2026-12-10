@@ -275,13 +275,70 @@ async function fetchZmanim() {
   return result;
 }
 
+async function fetchHebrewCalendar() {
+  const out = { hebrewDate: '', holidays: [] };
+  try {
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth() + 1;
+    const d = now.getUTCDate();
+    const conv = JSON.parse(await fetchText(`https://www.hebcal.com/converter?cfg=json&gy=${y}&gm=${m}&gd=${d}&g2h=1`, 9000));
+    if (conv?.hebrew) out.hebrewDate = conv.hebrew;
+  } catch (err) {
+    console.warn('[Hebcal:conv] failed:', err.message);
+  }
+  try {
+    const now = new Date();
+    const end = new Date(now.getTime() + 45 * 86400000);
+    const startStr = now.toISOString().slice(0, 10);
+    const endStr = end.toISOString().slice(0, 10);
+    const cal = JSON.parse(await fetchText(`https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&ss=on&i=on&lg=he&start=${startStr}&end=${endStr}`, 9000));
+    const items = Array.isArray(cal?.items) ? cal.items : [];
+    out.holidays = items
+      .filter((x) => ['holiday', 'roshchodesh'].includes(x.category))
+      .slice(0, 12)
+      .map((x) => ({
+        title: x.hebrew || x.title || '',
+        date: x.date || '',
+        hebrewDate: x.hdate || ''
+      }));
+  } catch (err) {
+    console.warn('[Hebcal:cal] failed:', err.message);
+  }
+  return out;
+}
+
+async function fetchDailyStudy() {
+  try {
+    const cal = JSON.parse(await fetchText('https://www.sefaria.org/api/calendars?diaspora=0', 10000));
+    const items = Array.isArray(cal?.calendar_items) ? cal.calendar_items : [];
+    const wanted = ['Parashat Hashavua', 'Daf Yomi', 'Daily Mishnah', 'Daily Rambam', 'Haftarah'];
+    const result = [];
+    for (const key of wanted) {
+      const found = items.find((x) => x?.title?.en === key);
+      if (!found) continue;
+      result.push({
+        label: found.title?.he || found.title?.en || key,
+        value: found.displayValue?.he || found.displayValue?.en || '',
+        desc: found.description?.he || ''
+      });
+    }
+    return result;
+  } catch (err) {
+    console.warn('[Sefaria] failed:', err.message);
+    return [];
+  }
+}
+
 async function main() {
-  const [minzberg, news, markets, weather, zmanim] = await Promise.all([
+  const [minzberg, news, markets, weather, zmanim, hebrewCal, dailyStudy] = await Promise.all([
     fetchMinzberg(),
     fetchHarediNews(),
     fetchMarkets(),
     fetchWeather(),
-    fetchZmanim()
+    fetchZmanim(),
+    fetchHebrewCalendar(),
+    fetchDailyStudy()
   ]);
 
   const dayIdx = Math.floor(Date.now() / 86400000) % DAILY_POLLS.length;
@@ -294,6 +351,8 @@ async function main() {
     markets,
     weather,
     zmanim,
+    hebrewCal,
+    dailyStudy,
     poll: DAILY_POLLS[dayIdx]
   };
 
