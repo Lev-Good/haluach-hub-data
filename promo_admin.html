@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>לוח בקרה למנהל – מבצע ערוץ הלוח</title>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Assistant,system-ui,sans-serif;background:#f1f5f9;color:#0f172a;padding:20px 14px 60px}
+  .wrap{max-width:980px;margin:0 auto}
+  .hdr{display:flex;align-items:center;justify-content:space-between;background:#0343aa;color:#fff;padding:16px 20px;border-radius:16px;margin-bottom:18px}
+  .hdr h1{font-size:21px;font-weight:800}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+  .card h2{font-size:18px;font-weight:800;color:#0343aa;margin-bottom:12px}
+  label{display:block;font-size:13.5px;font-weight:700;color:#334155;margin:8px 0 4px}
+  input,select,textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;font-family:inherit;font-size:14px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:0;border-radius:10px;background:#0343aa;color:#fff;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;margin-top:10px}
+  .btn:hover{background:#1d4ed8}
+  .btn-gold{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff}
+  .btn-red{background:#dc2626;padding:5px 10px;font-size:12px;margin-top:0}
+  .btn-gray{background:#64748b;padding:5px 10px;font-size:12px;margin-top:0}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:right}
+  th{background:#f8fafc;color:#475569;font-weight:800}
+  .msg{padding:10px 14px;border-radius:10px;margin-bottom:12px;font-weight:700;display:none}
+  .msg.ok{display:block;background:#dcfce7;color:#166534}
+  .msg.err{display:block;background:#fee2e2;color:#991b1b}
+  #login-box{max-width:380px;margin:70px auto;text-align:center}
+  #app{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="login-box" class="card">
+    <h2>🔐 כניסה ללוח הבקרה של מנהל הערוץ</h2>
+    <label>סיסמת מנהל</label>
+    <input id="pin-input" type="password" placeholder="הכנס סיסמת מנהל">
+    <button class="btn" style="width:100%" onclick="doLogin()">כניסה</button>
+    <div id="login-err" class="msg err" style="margin-top:10px"></div>
+  </div>
+
+  <div id="app">
+    <div class="hdr">
+      <h1>לוח בקרה – מבצע האסימונים והסקרים</h1>
+      <button class="btn btn-gray" onclick="loadDash()">↻ רענן נתונים</button>
+    </div>
+    <div id="status-msg" class="msg"></div>
+
+    <div class="card">
+      <h2>🪙 שחרור מטבעות למסך עכשיו (Coin Drop)</h2>
+      <div class="row">
+        <div><label>שווי המטבעות על המסך (מופרד בפסיקים)</label><input id="d-coins" value="10, 20, 50"></div>
+        <div><label>מצב תפיסה</label><select id="d-mode"><option value="all">אפשר לתפוס את כל המטבעות</option><option value="single">אפשר לתפוס רק מטבע אחד</option></select></div>
+        <div><label>משך הצגה (שניות)</label><input id="d-dur" type="number" value="30"></div>
+        <div><label>מקסימום תופסים</label><input id="d-max" type="number" value="500"></div>
+      </div>
+      <button class="btn btn-gold" onclick="launchDrop()">🚀 שחרר מטבעות למסך עכשיו!</button>
+    </div>
+
+    <div class="card">
+      <h2>📊 ניהול סקרים אמיתיים</h2>
+      <div class="row">
+        <div><label>שאלת הסקר</label><input id="p-q" placeholder="לדוגמה: איזה תוכן הכי אהבתם השבוע?"></div>
+        <div><label>תשובות (שורה לכל תשובה)</label><textarea id="p-opts" rows="3" placeholder="אפשרות 1&#10;אפשרות 2&#10;אפשרות 3"></textarea></div>
+        <div><label>בונוס אסימונים למצביע (0 = ללא)</label><input id="p-rew" type="number" value="0"></div>
+      </div>
+      <button class="btn" onclick="createPoll()">+ צור סקר חדש</button>
+      <div id="polls-list" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ הגדרות מבצע, פרסים וחסויות</h2>
+      <div class="row">
+        <div><label>שם המבצע</label><input id="s-title"></div>
+        <div><label>שם המטבע/אסימון</label><input id="s-cur"></div>
+        <div><label>תאריך סיום</label><input id="s-end" type="date"></div>
+        <div><label>שחרור מטבעות אוטומטי</label><select id="s-auto"><option value="false">כבוי (ידני בלבד)</option><option value="true">פעיל</option></select></div>
+      </div>
+      <label>3 הפרסים הגדולים (JSON)</label>
+      <textarea id="s-prizes" rows="4" dir="ltr"></textarea>
+      <label>נותני חסות (JSON: [{"name":"שם","image_url":"קישור לתמונה","link_url":"קישור לאתר"}])</label>
+      <textarea id="s-sponsors" rows="3" dir="ltr"></textarea>
+      <label>תקנון המבצע</label>
+      <textarea id="s-terms" rows="3"></textarea>
+      <button class="btn" onclick="saveSettings()">💾 שמור הגדרות</button>
+    </div>
+
+    <div class="card">
+      <h2>🏆 מובילים מלא (כולל אימייל ליצירת קשר)</h2>
+      <div style="overflow-x:auto"><table id="tbl-users"><thead><tr><th>#</th><th>שם</th><th>אימייל</th><th>קוד</th><th>אסימונים</th><th>צירופים</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h2>🔍 יומן צירופים (לאימות זוכים ומניעת רמאויות)</h2>
+      <div style="overflow-x:auto"><table id="tbl-refs"><thead><tr><th>מזמין</th><th>מצטרף חדש</th><th>אימייל</th><th>סטטוס</th><th>פעולה</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</div>
+<script>
+const SB_URL = 'https://kbbhblysqkxcsbxwtoif.supabase.co';
+const SB_KEY = 'sb_publishable_Kj1n_Y3ZDJjMP_V04_LdFQ_YfIxUq1S';
+let PIN = sessionStorage.getItem('hl_admin_pin') || '';
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function flash(txt, ok=true){const m=document.getElementById('status-msg');m.className='msg '+(ok?'ok':'err');m.textContent=txt;setTimeout(()=>{m.className='msg';},3500);}
+async function rpcAdmin(action, payload={}){
+  const r = await fetch(SB_URL + '/rest/v1/rpc/campaign_admin_action', {
+    method:'POST',
+    headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
+    body: JSON.stringify({ p_pin: PIN, p_action: action, p_payload: payload })
+  });
+  return await r.json();
+}
+async function doLogin(){
+  PIN = document.getElementById('pin-input').value.trim();
+  const res = await rpcAdmin('dashboard');
+  if (!res.ok) { const e=document.getElementById('login-err'); e.style.display='block'; e.textContent=res.error||'שגיאה'; return; }
+  sessionStorage.setItem('hl_admin_pin', PIN);
+  document.getElementById('login-box').style.display='none';
+  document.getElementById('app').style.display='block';
+  renderDash(res);
+}
+async function loadDash(){ const res = await rpcAdmin('dashboard'); if (res.ok) renderDash(res); }
+function renderDash(d){
+  const s = d.settings || {};
+  document.getElementById('s-title').value = s.title || '';
+  document.getElementById('s-cur').value = s.currency_name || '';
+  document.getElementById('s-end').value = (s.end_date || '').slice(0,10);
+  document.getElementById('s-auto').value = String(!!s.auto_drop_enabled);
+  document.getElementById('s-prizes').value = JSON.stringify(s.prizes || [], null, 2);
+  document.getElementById('s-sponsors').value = JSON.stringify(s.sponsors || [], null, 2);
+  document.getElementById('s-terms').value = s.terms_text || '';
+
+  document.querySelector('#tbl-users tbody').innerHTML = (d.top_users||[]).map((u,i)=>
+    '<tr><td>'+(i+1)+'</td><td>'+esc(u.display_name)+'</td><td>'+esc(u.email)+'</td><td>'+esc(u.ref_code)+'</td><td><b>'+u.coins+'</b></td><td>'+u.referrals_count+'</td></tr>'
+  ).join('');
+
+  document.querySelector('#tbl-refs tbody').innerHTML = (d.referrals||[]).map(r=>
+    '<tr><td>'+esc(r.referrer_name||r.referrer_id)+'</td><td>'+esc(r.referred_name)+'</td><td>'+esc(r.referred_email)+'</td><td>'+esc(r.status)+'</td><td>'+
+    (r.status==='verified'?'<button class="btn btn-red" onclick="rejectRef('+r.id+')">פסול</button>':'')+'</td></tr>'
+  ).join('');
+
+  document.getElementById('polls-list').innerHTML = (d.polls||[]).map(p=>{
+    const total = Number(p.total_votes||0) || 1;
+    const opts = (p.options||[]).map((o,i)=>{
+      const c = (p.counts&&p.counts[i])||0;
+      return esc(o)+' ('+c+' קולות, '+Math.round(c*100/total)+'%)';
+    }).join(' · ');
+    return '<div style="padding:10px;border:1px solid #e2e8f0;border-radius:10px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px">'+
+      '<div><b>'+esc(p.question)+'</b> ('+(p.is_active?'פעיל':'סגור')+', סה״כ '+Number(p.total_votes||0)+' הצבעות)<div style="font-size:12.5px;color:#475569;margin-top:4px">'+opts+'</div></div>'+
+      '<div style="display:flex;gap:6px"><button class="btn btn-gray" onclick="togglePoll('+p.id+')">'+(p.is_active?'סגור':'הפעל')+'</button><button class="btn btn-red" onclick="delPoll('+p.id+')">מחק</button></div></div>';
+  }).join('');
+}
+async function launchDrop(){
+  const coins = document.getElementById('d-coins').value.split(',').map(x=>parseInt(x.trim(),10)).filter(n=>n>0);
+  const res = await rpcAdmin('launch_drop', {
+    coins: coins.length ? coins : [10,20,50],
+    catch_mode: document.getElementById('d-mode').value,
+    duration_sec: parseInt(document.getElementById('d-dur').value,10) || 30,
+    max_claims: parseInt(document.getElementById('d-max').value,10) || 500
+  });
+  flash(res.ok ? 'המטבעות שוחררו למסך בהצלחה!' : (res.error||'שגיאה'), res.ok);
+}
+async function createPoll(){
+  const q = document.getElementById('p-q').value.trim();
+  const opts = document.getElementById('p-opts').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if (!q || opts.length < 2) return flash('יש להזין שאלה ולפחות 2 תשובות', false);
+  const res = await rpcAdmin('create_poll', { question: q, options: opts, reward_coins: parseInt(document.getElementById('p-rew').value,10)||0 });
+  if (res.ok) { document.getElementById('p-q').value=''; document.getElementById('p-opts').value=''; flash('הסקר נוצר ופעיל!'); loadDash(); }
+}
+async function togglePoll(id){ await rpcAdmin('toggle_poll', { id }); loadDash(); }
+async function delPoll(id){ if(confirm('למחוק סקר זה?')){ await rpcAdmin('delete_poll', { id }); loadDash(); } }
+async function rejectRef(id){ if(confirm('לפסול צירוף זה ולהפחית אסימונים?')){ await rpcAdmin('reject_referral', { id }); loadDash(); } }
+async function saveSettings(){
+  try {
+    const res = await rpcAdmin('update_settings', {
+      title: document.getElementById('s-title').value.trim(),
+      currency_name: document.getElementById('s-cur').value.trim(),
+      end_date: document.getElementById('s-end').value ? (document.getElementById('s-end').value + 'T23:59:59Z') : null,
+      auto_drop_enabled: document.getElementById('s-auto').value === 'true',
+      prizes: JSON.parse(document.getElementById('s-prizes').value || '[]'),
+      sponsors: JSON.parse(document.getElementById('s-sponsors').value || '[]'),
+      terms_text: document.getElementById('s-terms').value
+    });
+    flash(res.ok ? 'ההגדרות נשמרו בהצלחה!' : (res.error||'שגיאה'), res.ok);
+  } catch (e) { flash('שגיאה במבנה ה-JSON של הפרסים/חסויות', false); }
+}
+if (PIN) { document.getElementById('pin-input').value = PIN; doLogin(); }
+</script>
+</body>
+</html>
