@@ -9,8 +9,14 @@ const CITIES = [
   { id: 'bnei-brak', name: 'בני ברק', geonameid: 295514, lat: 32.0833, lon: 34.8333 },
   { id: 'beit-shemesh', name: 'בית שמש', geonameid: 295432, lat: 31.7456, lon: 34.9867 },
   { id: 'modiin-illit', name: 'מודיעין עילית', geonameid: 6693679, lat: 31.9333, lon: 35.0439 },
+  { id: 'beitar-illit', name: 'ביתר עילית', geonameid: 7521912, lat: 31.6975, lon: 35.1156 },
+  { id: 'elad', name: 'אלעד', geonameid: 6693678, lat: 32.0519, lon: 34.9519 },
+  { id: 'ashdod', name: 'אשדוד', geonameid: 295629, lat: 31.8044, lon: 34.6553 },
+  { id: 'kiryat-gat', name: 'קריית גת', geonameid: 294421, lat: 31.61, lon: 34.7642 },
+  { id: 'netivot', name: 'נתיבות', geonameid: 294098, lat: 31.4231, lon: 34.5891 },
   { id: 'haifa', name: 'חיפה', geonameid: 294801, lat: 32.794, lon: 34.9896 },
-  { id: 'tzfat', name: 'צפת', geonameid: 293100, lat: 32.9646, lon: 35.496 }
+  { id: 'tzfat', name: 'צפת', geonameid: 293100, lat: 32.9646, lon: 35.496 },
+  { id: 'tiberias', name: 'טבריה', geonameid: 293322, lat: 32.7922, lon: 35.5312 }
 ];
 
 const DAILY_POLLS = [
