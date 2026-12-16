@@ -10,7 +10,7 @@ const CITIES = [
   { id: 'beit-shemesh', name: 'בית שמש', geonameid: 295432, lat: 31.7456, lon: 34.9867 },
   { id: 'modiin-illit', name: 'מודיעין עילית', geonameid: 6693679, lat: 31.9333, lon: 35.0439 },
   { id: 'beitar-illit', name: 'ביתר עילית', geonameid: 7521912, lat: 31.6975, lon: 35.1156 },
-  { id: 'elad', name: 'אלעד', geonameid: 6693678, lat: 32.0519, lon: 34.9519 },
+  { id: 'elad', name: 'אלעד', geonameid: 0, lat: 32.0519, lon: 34.9519 },
   { id: 'ashdod', name: 'אשדוד', geonameid: 295629, lat: 31.8044, lon: 34.6553 },
   { id: 'kiryat-gat', name: 'קריית גת', geonameid: 294421, lat: 31.61, lon: 34.7642 },
   { id: 'netivot', name: 'נתיבות', geonameid: 294098, lat: 31.4231, lon: 34.5891 },
@@ -248,9 +248,12 @@ async function fetchZmanim() {
   const result = {};
   for (const city of CITIES) {
     try {
+      const geoQ = city.geonameid
+        ? `geonameid=${city.geonameid}`
+        : `geo=pos&latitude=${city.lat}&longitude=${city.lon}&tzid=Asia/Jerusalem`;
       const [zRaw, sRaw] = await Promise.all([
-        fetchText(`https://www.hebcal.com/zmanim?cfg=json&geonameid=${city.geonameid}`, 9000),
-        fetchText(`https://www.hebcal.com/shabbat?cfg=json&geonameid=${city.geonameid}&M=on&lg=he`, 9000)
+        fetchText(`https://www.hebcal.com/zmanim?cfg=json&${geoQ}`, 9000),
+        fetchText(`https://www.hebcal.com/shabbat?cfg=json&${geoQ}&M=on&lg=he`, 9000)
       ]);
       const z = JSON.parse(zRaw);
       const s = JSON.parse(sRaw);
